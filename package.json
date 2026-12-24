@@ -6,7 +6,12 @@
   "scripts": {
     "dev": "rm -rf .next && next dev",
     "build": "rm -rf .next out && next build",
-    "generate-public-image-meta": "node ./scripts/generatePublicImgMeta.js"
+    "generate-public-image-meta": "node ./scripts/generatePublicImgMeta.js",
+    "build:cms": "esbuild wordpress/admin-app/src/main.jsx --bundle --minify --target=es2022 --jsx-factory=createElement --jsx-fragment=Fragment --charset=utf8 --outfile=wordpress/bostanci-cms/assets/eserler.js && esbuild wordpress/admin-app/src/style.css --minify --target=safari16.4,chrome120,firefox120 --charset=utf8 --outfile=wordpress/bostanci-cms/assets/eserler.css",
+    "test:cms": "node --test wordpress/admin-app/src/*.test.mjs",
+    "cms:start": "sh wordpress/local/start.sh",
+    "cms:stop": "docker compose -f wordpress/local/compose.yml stop",
+    "cms:delete": "docker compose -f wordpress/local/compose.yml down --volumes"
   },
   "engines": {
     "node": ">=20.9.0"
@@ -24,6 +29,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "esbuild": "^0.28.2",
     "image-size": "^2.1.0",
     "plaiceholder": "^3.0.0",
     "postcss": "^8.5.33",
