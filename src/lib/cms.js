@@ -98,6 +98,7 @@ const stripTags = (html = "") => decodeEntities(html.replace(/<[^>]*>/g, "")).tr
 /** Links in the site use paths without a trailing slash; next.config adds it. */
 function normalizePath(path) {
   if (!path || path === "/") return "/";
+  if (/^https?:/.test(path)) return path;
   return path.replace(/\/+$/, "");
 }
 
@@ -172,11 +173,21 @@ function embeddedMedia(item) {
 // Content
 // ---------------------------------------------------------------------------
 
+// Order set in the artwork manager ("sira"); by name where none is set. Categories
+// without published artworks have no page yet (except "workshop", a fixed page).
 export const getCategories = cache(async () => {
-  const categories = await requestAll("/wp/v2/kategoriler?_fields=id,slug,name,count,description");
+  const categories = await requestAll("/wp/v2/kategoriler?_fields=id,slug,name,count,description,sira");
   return categories
-    .map((c) => ({ id: c.id, slug: c.slug, name: decodeEntities(c.name), count: c.count, description: c.description }))
-    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+    .filter((c) => c.count > 0 || c.slug === "workshop")
+    .map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: decodeEntities(c.name),
+      count: c.count,
+      description: c.description,
+      order: c.sira || Infinity,
+    }))
+    .sort((a, b) => (a.order === b.order ? 0 : a.order - b.order) || a.name.localeCompare(b.name, "de"));
 });
 
 const getArtworks = cache(async () => {
@@ -235,11 +246,12 @@ export const getPage = cache(async (slug) => {
     throw new Error(`CMS page "${slug}" not found`);
   }
   const title = decodeEntities(page.title.rendered);
+  const media = embeddedMedia(page);
   return {
     title,
     excerpt: stripTags(page.excerpt.rendered),
     html: page.content.rendered,
-    image: await toImage(embeddedMedia(page), title),
+    image: await toImage(media, media?.alt || title),
   };
 });
 
@@ -291,9 +303,6 @@ export const getPageTitles = cache(async () => {
   const titles = {
     "/impressum": "Impressum",
     "/datenschutz": "Datenschutz",
-    "/neues": "Neues",
-    "/shop": "Shop",
-    "/aktuelle-ausstellung": "Aktuelle Ausstellung",
   };
   for (const category of await getCategories()) titles[`/werke/${category.slug}`] = category.name;
   const addMenu = (items) => {
@@ -307,17 +316,19 @@ export const getPageTitles = cache(async () => {
 });
 
 /**
- * A category description is plain text with blank lines between paragraphs
- * (WordPress allows only links and simple formatting there). A first paragraph
- * that is entirely bold is used as the heading.
+ * Category text as HTML. Texts from the rich editor are HTML already; older ones are
+ * plain text with blank lines between paragraphs, a first bold paragraph being the
+ * heading. Same rule as descriptionToHtml() in wordpress/admin-app/src/site-model.js.
  */
-export function descriptionToBlocks(description = "") {
-  const paragraphs = description
+export function descriptionToHtml(description = "") {
+  if (!description.trim() || /<(p|h[1-6]|ul|ol|table|blockquote|div|figure|hr|img)[\s>/]/i.test(description)) return description.trim();
+  return description
     .split(/\n\s*\n/)
     .map((p) => p.trim())
-    .filter(Boolean);
-  const headingMatch = paragraphs[0]?.match(/^<strong>(.*)<\/strong>$/s);
-  return headingMatch
-    ? { heading: decodeEntities(headingMatch[1]), paragraphs: paragraphs.slice(1) }
-    : { heading: "", paragraphs };
+    .filter(Boolean)
+    .map((p, i) => {
+      const heading = i === 0 && p.match(/^<strong>(.*)<\/strong>$/s);
+      return heading ? `<h2>${heading[1]}</h2>` : `<p>${p}</p>`;
+    })
+    .join("\n");
 }

@@ -1,5 +1,5 @@
 import Gallery from "@/components/Gallery";
-import { descriptionToBlocks, galleryPath } from "@/lib/cms";
+import { descriptionToHtml, galleryPath } from "@/lib/cms";
 import { artworkPageTitle, documentTitle } from "@/lib/seo";
 
 /**
@@ -18,11 +18,12 @@ export default function CategoryGallery({ category, groups, heading }) {
     ...g,
     photos: g.photos.map((p) => ({ ...p, pageTitle: documentTitle(artworkPageTitle(p, category)) })),
   }));
-  const { heading: categoryHeading, paragraphs } = descriptionToBlocks(category.description);
+  // A heading at the very beginning of the category text is the heading of the page.
+  const [, categoryHeading = "", html] = descriptionToHtml(category.description).match(/^(?:<h2[^>]*>(.*?)<\/h2>)?\s*(.*)$/s);
   const CategoryHeading = heading ? "h2" : "h1";
 
   // Without a description in the CMS the page is just the gallery.
-  if (!categoryHeading && paragraphs.length === 0) {
+  if (!categoryHeading && !html) {
     return (
       <>
         <h1 className="sr-only">{heading ?? `${category.name} – Werke von Mehmet Bostanci`}</h1>
@@ -34,27 +35,19 @@ export default function CategoryGallery({ category, groups, heading }) {
   // With a description: text next to the gallery (layout of the former logo page).
   return (
     <div className="m-4 md:mx-10 lg:mx-12">
-      {heading && <h1 className="sr-only">{heading}</h1>}
+      {(heading || !categoryHeading) && <h1 className="sr-only">{heading ?? `${category.name} – Werke von Mehmet Bostanci`}</h1>}
       <div className="md:flex md:gap-12">
         <div>
           {categoryHeading && (
-            <CategoryHeading className="mb-4 text-xl font-bold tracking-wide sm:text-2xl md:mb-6 md:font-serif">
-              {categoryHeading}
-            </CategoryHeading>
+            <CategoryHeading
+              className="mb-4 text-xl font-bold tracking-wide sm:text-2xl md:mb-6 md:font-serif"
+              dangerouslySetInnerHTML={{ __html: categoryHeading }}
+            />
           )}
-          <div className="space-y-4 text-justify leading-relaxed sm:space-y-6">
-            {paragraphs.map((html, i) => (
-              <p
-                key={i}
-                className={
-                  i === 0
-                    ? "text-gray-800 first-letter:float-left first-letter:mt-0 first-letter:mr-3 first-letter:pt-0 first-letter:font-serif first-letter:text-6xl first-letter:leading-[0.8] sm:first-letter:text-8xl"
-                    : "text-base text-gray-800 sm:text-lg [&_a]:text-blue-600 [&_a]:underline [&_a]:transition-colors [&_a]:duration-300 [&_a:hover]:text-blue-800"
-                }
-                dangerouslySetInnerHTML={{ __html: html }}
-              />
-            ))}
-          </div>
+          <div
+            className="cms-content dropcap-small text-justify leading-relaxed text-gray-800 sm:[&>p:not(:first-of-type)]:text-lg [&_a]:text-blue-600 [&_a]:underline [&_a]:transition-colors [&_a]:duration-300 [&_a:hover]:text-blue-800 [&>*+*]:mt-4 sm:[&>*+*]:mt-6"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
         </div>
 
         <div className="mt-6 flex justify-end sm:mt-8 md:mt-0">

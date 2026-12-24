@@ -36,7 +36,7 @@ const Nav = ({ menuItems }) => {
                 <Link
                   href={item.link}
                   className={`px-2 py-3 font-bold ${
-                    pathname.split("/")[1] === item.link.split("/")[1]
+                    item.link.startsWith("/") && pathname.split("/")[1] === item.link.split("/")[1]
                       ? "bg-black text-white"
                       : "transition-all duration-500 hover:bg-gray-300"
                   }`}
