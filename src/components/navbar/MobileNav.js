@@ -54,7 +54,7 @@ const MobileNav = ({ menuItems, pathname }) => {
                     href={item.link}
                     onClick={closeMenu}
                     className={`block px-2 py-2 font-bold ${
-                      pathname.split("/")[1] === item.link.split("/")[1]
+                      item.link.startsWith("/") && pathname.split("/")[1] === item.link.split("/")[1]
                         ? "bg-black text-white"
                         : "hover:bg-gray-100"
                     }`}

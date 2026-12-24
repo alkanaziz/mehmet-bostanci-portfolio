@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Bostanci CMS
- * Description:       Headless CMS for bostanci-art.de: artworks (Eserler), site settings, menu, automatic site rebuild via GitHub Actions.
- * Version:           1.0.3
+ * Description:       Headless CMS for bostanci-art.de: edit the site in place, artworks (Eserler), menu, automatic site rebuild via GitHub Actions.
+ * Version:           1.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * License:           GPL-2.0-or-later
@@ -20,6 +20,9 @@ const BOSTANCI_PUBLIC_SITE = 'https://bostanci-art.de';
 const BOSTANCI_SETTINGS    = 'bostanci_site_settings';
 const BOSTANCI_STATUS      = 'bostanci_rebuild_status';
 
+require_once __DIR__ . '/includes/artwork-manager.php';
+require_once __DIR__ . '/includes/site-editor.php';
+
 /* -------------------------------------------------------------------------
  * 1. Content model: artworks, categories, group code, menu location
  * ---------------------------------------------------------------------- */
@@ -34,7 +37,7 @@ function bostanci_register_content() {
 				'name'                  => 'Eserler',
 				'singular_name'         => 'Eser',
 				'menu_name'             => 'Eserler',
-				'all_items'             => 'Tüm eserler',
+				'all_items'             => 'Klasik liste',
 				'add_new'               => 'Yeni eser ekle',
 				'add_new_item'          => 'Yeni eser ekle',
 				'edit_item'             => 'Eseri düzenle',
@@ -49,11 +52,10 @@ function bostanci_register_content() {
 			),
 			'public'        => false,
 			'show_ui'       => true,
-			'show_in_menu'  => true,
+			// The artwork manager is the main screen; this classic list is the fallback.
+			'show_in_menu'  => 'bostanci-eserler',
 			'show_in_rest'  => true,
 			'rest_base'     => 'eserler',
-			'menu_position' => 5,
-			'menu_icon'     => 'dashicons-format-image',
 			// page-attributes exposes menu_order (the sort order) and custom-fields exposes
 			// meta.grup_kodu in the REST API. Their editor boxes are removed below.
 			'supports'      => array( 'title', 'thumbnail', 'page-attributes', 'custom-fields' ),
@@ -336,11 +338,24 @@ add_action(
 );
 add_filter( 'edit_eser_per_page', static fn() => 500 );
 
+/**
+ * Drag and drop numbers the visible rows from 1, so it is only safe on the
+ * complete list; with a search or filter it would collide with hidden artworks.
+ */
+function bostanci_classic_list_sortable() {
+	foreach ( array( 's', 'm', 'post_status', 'eser_kategori', 'orderby', 'paged' ) as $filter ) {
+		if ( ! empty( $_GET[ $filter ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- read-only
+			return false;
+		}
+	}
+	return true;
+}
+
 add_action(
 	'admin_enqueue_scripts',
 	static function ( $hook ) {
 		$screen = get_current_screen();
-		if ( 'edit.php' === $hook && $screen && 'eser' === $screen->post_type ) {
+		if ( 'edit.php' === $hook && $screen && 'eser' === $screen->post_type && bostanci_classic_list_sortable() ) {
 			wp_enqueue_script( 'jquery-ui-sortable' );
 			wp_add_inline_script(
 				'jquery-ui-sortable',
@@ -421,7 +436,7 @@ add_action(
 		if ( ! $screen || 'eser' !== $screen->post_type ) {
 			return;
 		}
-		if ( 'edit' === $screen->base ) {
+		if ( 'edit' === $screen->base && bostanci_classic_list_sortable() ) {
 			echo '<div class="notice notice-info"><p>Eserlerin sitedeki sırasını değiştirmek için satırları soldaki <span class="dashicons dashicons-menu"></span> simgesinden tutup sürükleyin. Sıra otomatik kaydedilir.</p></div>';
 		}
 		if ( 'post' === $screen->base ) {
@@ -612,14 +627,18 @@ add_action(
 			return;
 		}
 		$GLOBALS['bostanci_rebuild_requested'] = false;
-		bostanci_trigger_rebuild();
+		if ( bostanci_is_app_request() ) {
+			bostanci_mark_pending();
+		} else {
+			bostanci_trigger_rebuild();
+		}
 	}
 );
 
 add_action(
 	'transition_post_status',
 	static function ( $new_status, $old_status, $post ) {
-		if ( ! in_array( $post->post_type, array( 'eser', 'page', 'post' ), true ) ) {
+		if ( ! in_array( $post->post_type, array( 'eser', 'page' ), true ) ) {
 			return;
 		}
 		// Publishing, editing a published item, unpublishing and trashing all change the site.
@@ -645,6 +664,7 @@ foreach ( array(
 unset( $bostanci_hook );
 
 function bostanci_trigger_rebuild() {
+	bostanci_clear_pending();
 	if ( ! defined( 'BOSTANCI_GITHUB_TOKEN' ) || ! defined( 'BOSTANCI_GITHUB_REPO' ) ) {
 		bostanci_save_status( false, 'Otomatik güncelleme henüz ayarlanmadı (wp-config.php).' );
 		return false;
@@ -781,6 +801,13 @@ function bostanci_menu_data() {
 	$items = wp_get_nav_menu_items( $locations['ana-menu'] );
 	$out   = array();
 	foreach ( $items ? $items : array() as $item ) {
+		// A category without published artworks has no page on the site yet.
+		if ( 'taxonomy' === $item->type && 'eser_kategori' === $item->object ) {
+			$term = get_term( (int) $item->object_id, 'eser_kategori' );
+			if ( ! $term instanceof WP_Term || 0 === (int) $term->count ) {
+				continue;
+			}
+		}
 		$out[] = array(
 			'id'     => (int) $item->ID,
 			'parent' => (int) $item->menu_item_parent,

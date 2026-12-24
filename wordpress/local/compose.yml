@@ -1,0 +1,31 @@
+# Local copy of the CMS for trying things out: http://localhost:8091
+# Only reachable from this computer. Start with: npm run cms:start
+name: bostanci-cms-local
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: local-only
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes: [db:/var/lib/mysql]
+  wp:
+    image: wordpress:php8.3-apache
+    depends_on: [db]
+    ports: ["127.0.0.1:8091:80"]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: local-only
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_CONFIG_EXTRA: "define('WP_ENVIRONMENT_TYPE', 'local');"
+    volumes:
+      - html:/var/www/html
+      - ../bostanci-cms:/var/www/html/wp-content/plugins/bostanci-cms:ro
+      - ./local-only.php:/var/www/html/wp-content/mu-plugins/local-only.php:ro
+      - ./setup.php:/opt/setup.php:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/local.ini:ro
+volumes:
+  db:
+  html:

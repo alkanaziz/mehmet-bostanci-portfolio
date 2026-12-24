@@ -51,8 +51,36 @@ body {
     line-height: 1.75rem;
     color: var(--color-gray-500);
   }
+  .cms-content h4 {
+    font-weight: 700;
+  }
   .cms-content a:hover {
     text-decoration: underline;
+  }
+  .cms-content :is(ul, ol) {
+    padding-left: 1.5rem;
+  }
+  .cms-content ul {
+    list-style: disc;
+  }
+  .cms-content ol {
+    list-style: decimal;
+  }
+  .cms-content blockquote {
+    padding-left: 1rem;
+    border-left: 4px solid var(--color-gray-300);
+  }
+  .cms-content hr {
+    border-color: var(--color-gray-300);
+  }
+  .cms-content img {
+    display: inline-block;
+  }
+  .cms-content :is(td, th) {
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--color-gray-300);
+    vertical-align: top;
+    text-align: left;
   }
   /* Large first letter, as on the original "Über mich" page */
   .cms-content.dropcap > p:first-of-type::first-letter {
@@ -60,6 +88,13 @@ body {
     margin-right: 0.75rem;
     font-family: var(--font-serif);
     font-size: 8rem;
+    line-height: 0.8;
+  }
+  .cms-content.dropcap-small > p:first-of-type::first-letter {
+    float: left;
+    margin-right: 0.75rem;
+    font-family: var(--font-serif);
+    font-size: clamp(3.75rem, 9vw, 6rem);
     line-height: 0.8;
   }
 }

@@ -3,8 +3,7 @@ import { absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-static";
 
-// All indexable pages. Placeholder pages (Neues, Shop, Aktuelle Ausstellung) are
-// left out on purpose; they are also noindex.
+// All indexable pages.
 export default async function sitemap() {
   const [categories, hasPrivacyPage] = await Promise.all([getCategories(), pageExists("datenschutz")]);
   const workshop = categories.find((c) => c.slug === "workshop");
